@@ -10,8 +10,28 @@ DB_HOST = os.getenv('FSTR_DB_HOST', 'localhost')
 
 class Database:
     def __init__(self):
-        self.conn = sqlite3.connect('mountain_passes.db', check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row  # Для доступа к полям по имени
+        # Получаем параметры из переменных окружения
+        self.db_host = os.getenv('FSTR_DB_HOST', 'localhost')
+        self.db_port = os.getenv('FSTR_DB_PORT', '5432')  # для PostgreSQL
+        self.db_login = os.getenv('FSTR_DB_LOGIN')
+        self.db_password = os.getenv('FSTR_DB_PASS')
+        self.db_name = os.getenv('FSTR_DB_NAME', 'mountain_passes.db')
+
+        print(f"🔧 Параметры БД:")
+        print(f"   Host: {self.db_host}")
+        print(f"   Port: {self.db_port}")
+        print(f"   Login: {self.db_login}")
+        print(f"   Password: {'*' * len(self.db_password) if self.db_password else 'None'}")
+        print(f"   DB Name: {self.db_name}")
+
+        # Проверяем, что обязательные переменные установлены
+        if not all([self.db_host, self.db_port, self.db_login, self.db_password]):
+            print("⚠️  Предупреждение: не все переменные окружения установлены")
+            print("   Используется SQLite по умолчанию")
+
+        # Пока используем SQLite, но логируем параметры
+        self.conn = sqlite3.connect(self.db_name, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
         self.create_tables()
 
     def create_tables(self):
