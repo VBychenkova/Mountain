@@ -44,3 +44,14 @@ class MountainPass(BaseModel):
         if 'add_time' not in data or data['add_time'] is None:
             data['add_time'] = datetime.now()
         super().__init__(**data)
+
+class PassResponse(BaseModel):
+    id: int
+    title: str
+    beauty_title: str
+    status: str
+    add_time: datetime
+
+class UpdateResponse(BaseModel):
+    state: int
+    message: str
