@@ -7,7 +7,7 @@ class User(BaseModel):
     email: str
     fam: str
     name: str
-    otc: str = ""  # значение по умолчанию
+    otc: str = ""
     phone: str
 
 
@@ -32,15 +32,14 @@ class Image(BaseModel):
 class MountainPass(BaseModel):
     beauty_title: str
     title: str
-    other_titles: str = ""  # значение по умолчанию
-    connect: str = ""  # значение по умолчанию
-    add_time: datetime = None  # будет установлено автоматически
+    other_titles: str = ""
+    connect: str = ""
+    add_time: datetime = None
     user: User
     coords: Coords
-    level: Level = Level()  # объект по умолчанию
-    images: List[Image] = []  # пустой список по умолчанию
+    level: Level = Level()
+    images: List[Image] = []
 
-    # Автоматически устанавливаем время если не указано
     def __init__(self, **data):
         if 'add_time' not in data or data['add_time'] is None:
             data['add_time'] = datetime.now()
