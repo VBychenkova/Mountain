@@ -13,8 +13,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 try:
-    from models import MountainPass, MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, UserPassesResponse
-    from database import Database
+    from .models import MountainPass, MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, UserPassesResponse
+    from .database import Database
     logger.info("✅ All imports successful")
 
 except Exception as e:
