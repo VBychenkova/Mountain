@@ -1,6 +1,6 @@
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Query
 from fastapi.middleware.cors import CORSMiddleware
-from app.models import MountainPass
+from app.models import MountainPass, MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, UserPassesResponse
 from app.database import Database
 from typing import List
 
@@ -22,8 +22,8 @@ app.add_middleware(
 db = Database()
 
 
-@app.post("/submitData")
-async def submit_data(pass_data: MountainPass):
+@app.post("/submitData", response_model=dict)
+async def submit_data(pass_data: MountainPassCreate):
     """
     Добавление данных о новом перевале
     """
@@ -38,12 +38,11 @@ async def submit_data(pass_data: MountainPass):
         raise HTTPException(status_code=400, detail=result['message'])
 
 
-# НОВЫЕ МЕТОДЫ ДЛЯ СПРИНТА 2
-
-@app.get("/submitData/{pass_id}", response_model=dict)
+@app.get("/submitData/{pass_id}", response_model=MountainPassResponse)
 async def get_mountain_pass(pass_id: int):
     """
     Получить одну запись (перевал) по её id
+    Выводит всю информацию об объекте, включая статус модерации
     """
     result = db.get_mountain_pass_by_id(pass_id)
 
@@ -56,15 +55,16 @@ async def get_mountain_pass(pass_id: int):
         )
 
 
-@app.patch("/submitData/{pass_id}")
-async def update_mountain_pass(pass_id: int, pass_data: MountainPass):
+@app.patch("/submitData/{pass_id}", response_model=UpdateResponse)
+async def update_mountain_pass(pass_id: int, pass_data: MountainPassUpdate):
     """
     Отредактировать существующую запись, если она в статусе new
+    Редактировать можно все поля, кроме ФИО, адреса почты и номера телефона
     """
     result = db.update_mountain_pass(pass_id, pass_data.dict())
 
     if result['state'] == 1:
-        return result
+        return UpdateResponse(**result)
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -72,13 +72,13 @@ async def update_mountain_pass(pass_id: int, pass_data: MountainPass):
         )
 
 
-@app.get("/submitData/", response_model=List[dict])
-async def get_user_passes(user_email: str):
+@app.get("/submitData/", response_model=UserPassesResponse)
+async def get_user_passes(user__email: str = Query(..., alias="user__email")):
     """
-    Получить все перевалы пользователя по email
+    Список данных обо всех объектах, которые пользователь с почтой отправил на сервер
     """
-    result = db.get_passes_by_user_email(user_email)
-    return result
+    result = db.get_passes_by_user_email(user__email)
+    return UserPassesResponse(passes=result)
 
 
 @app.get("/")

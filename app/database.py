@@ -11,6 +11,7 @@ DB_HOST = os.getenv('FSTR_DB_HOST', 'localhost')
 class Database:
     def __init__(self):
         self.conn = sqlite3.connect('mountain_passes.db', check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row  # Для доступа к полям по имени
         self.create_tables()
 
     def create_tables(self):
@@ -119,54 +120,63 @@ class Database:
             return {'status': 500, 'message': str(e), 'id': None}
 
 
-# НОВЫЕ МЕТОДЫ ДЛЯ СПРИНТА 2
-
     def get_mountain_pass_by_id(self, pass_id: int) -> Optional[dict]:
-        """Получить перевал по ID"""
+        """Получить перевал по ID со всей информацией и статусом"""
         try:
             with self.conn:
                 cursor = self.conn.cursor()
 
+                # Получаем основную информацию о перевале
                 cursor.execute("""
-                       SELECT pa.*, 
-                              GROUP_CONCAT(pi.image_title) as image_titles
-                       FROM pereval_added pa
-                       LEFT JOIN pereval_images pi ON pa.id = pi.pereval_id
-                       WHERE pa.id = ?
-                       GROUP BY pa.id
-                   """, (pass_id,))
+                    SELECT * FROM pereval_added WHERE id = ?
+                """, (pass_id,))
 
                 row = cursor.fetchone()
-                if row:
-                    return {
-                        "id": row[0],
-                        "beauty_title": row[1],
-                        "title": row[2],
-                        "other_titles": row[3],
-                        "connect": row[4],
-                        "add_time": row[5],
-                        "user": {
-                            "email": row[6],
-                            "fam": row[7],
-                            "name": row[8],
-                            "otc": row[9],
-                            "phone": row[10]
-                        },
-                        "coords": {
-                            "latitude": row[11],
-                            "longitude": row[12],
-                            "height": row[13]
-                        },
-                        "level": {
-                            "winter": row[14],
-                            "summer": row[15],
-                            "autumn": row[16],
-                            "spring": row[17]
-                        },
-                        "status": row[18],
-                        "images": [{"title": title} for title in (row[19].split(',') if row[19] else [])]
-                    }
-                return None
+                if not row:
+                    return None
+
+                # Получаем изображения
+                cursor.execute("""
+                    SELECT image_data, image_title FROM pereval_images 
+                    WHERE pereval_id = ?
+                """, (pass_id,))
+
+                images = []
+                for img_row in cursor.fetchall():
+                    images.append({
+                        "data": img_row['image_data'],
+                        "title": img_row['image_title']
+                    })
+
+                # Формируем полный ответ
+                return {
+                    "id": row['id'],
+                    "beauty_title": row['beauty_title'],
+                    "title": row['title'],
+                    "other_titles": row['other_titles'],
+                    "connect": row['connect'],
+                    "add_time": row['add_time'],
+                    "user": {
+                        "email": row['user_email'],
+                        "fam": row['user_fam'],
+                        "name": row['user_name'],
+                        "otc": row['user_otc'],
+                        "phone": row['user_phone']
+                    },
+                    "coords": {
+                        "latitude": row['latitude'],
+                        "longitude": row['longitude'],
+                        "height": row['height']
+                    },
+                    "level": {
+                        "winter": row['winter_level'],
+                        "summer": row['summer_level'],
+                        "autumn": row['autumn_level'],
+                        "spring": row['spring_level']
+                    },
+                    "images": images,
+                    "status": row['status']
+                }
 
 
         except Exception as e:
@@ -187,37 +197,63 @@ class Database:
                 if not result:
                     return {"state": 0, "message": "Перевал не найден"}
 
-                status = result[0]
+                status = result['status']
                 if status != 'new':
                     return {"state": 0, "message": f"Редактирование запрещено. Статус: {status}"}
 
-                # Обновляем разрешенные поля
-                cursor.execute("""
-                        UPDATE pereval_added SET
-                            beauty_title = ?, title = ?, other_titles = ?, connect = ?,
-                            latitude = ?, longitude = ?, height = ?,
-                            winter_level = ?, summer_level = ?, autumn_level = ?, spring_level = ?
-                        WHERE id = ?
-                    """, (
-                    pass_data['beauty_title'],
-                    pass_data['title'],
-                    pass_data.get('other_titles', ''),
-                    pass_data.get('connect', ''),
-                    float(pass_data['coords']['latitude']),
-                    float(pass_data['coords']['longitude']),
-                    int(pass_data['coords']['height']),
-                    pass_data['level'].get('winter', ''),
-                    pass_data['level'].get('summer', ''),
-                    pass_data['level'].get('autumn', ''),
-                    pass_data['level'].get('spring', ''),
-                    pass_id
-                ))
+                # Обновляем только разрешенные поля (без данных пользователя)
+                update_fields = []
+                update_values = []
 
-                # Обновляем изображения (удаляем старые, добавляем новые)
-                cursor.execute("DELETE FROM pereval_images WHERE pereval_id = ?", (pass_id,))
+                if 'beauty_title' in pass_data and pass_data['beauty_title'] is not None:
+                    update_fields.append("beauty_title = ?")
+                    update_values.append(pass_data['beauty_title'])
 
-                for image in pass_data.get('images', []):
-                    cursor.execute("""
+                if 'title' in pass_data and pass_data['title'] is not None:
+                    update_fields.append("title = ?")
+                    update_values.append(pass_data['title'])
+
+                if 'other_titles' in pass_data and pass_data['other_titles'] is not None:
+                    update_fields.append("other_titles = ?")
+                    update_values.append(pass_data['other_titles'])
+
+                if 'connect' in pass_data and pass_data['connect'] is not None:
+                    update_fields.append("connect = ?")
+                    update_values.append(pass_data['connect'])
+
+                # Обновляем координаты если есть
+                if 'coords' in pass_data and pass_data['coords'] is not None:
+                    update_fields.extend(["latitude = ?", "longitude = ?", "height = ?"])
+                    update_values.extend([
+                        float(pass_data['coords']['latitude']),
+                        float(pass_data['coords']['longitude']),
+                        int(pass_data['coords']['height'])
+                    ])
+
+                # Обновляем уровни сложности если есть
+                if 'level' in pass_data and pass_data['level'] is not None:
+                    level = pass_data['level']
+                    update_fields.extend([
+                        "winter_level = ?", "summer_level = ?",
+                        "autumn_level = ?", "spring_level = ?"
+                    ])
+                    update_values.extend([
+                        level.get('winter', ''),
+                        level.get('summer', ''),
+                        level.get('autumn', ''),
+                        level.get('spring', '')
+                    ])
+
+                if update_fields:
+                    update_values.append(pass_id)
+                    query = f"UPDATE pereval_added SET {', '.join(update_fields)} WHERE id = ?"
+                    cursor.execute(query, update_values)
+
+                    # Обновляем изображения если есть
+                if 'images' in pass_data and pass_data['images'] is not None:
+                    cursor.execute("DELETE FROM pereval_images WHERE pereval_id = ?", (pass_id,))
+                    for image in pass_data['images']:
+                        cursor.execute("""
                             INSERT INTO pereval_images (pereval_id, image_data, image_title)
                             VALUES (?, ?, ?)
                         """, (pass_id, image['data'], image['title']))
@@ -225,8 +261,8 @@ class Database:
                 return {"state": 1, "message": "Запись успешно обновлена"}
 
         except Exception as e:
-            print(f"❌ Ошибка при обновлении перевала: {e}")
-            return {"state": 0, "message": str(e)}
+                print(f"❌ Ошибка при обновлении перевала: {e}")
+                return {"state": 0, "message": str(e)}
 
 
     def get_passes_by_user_email(self, user_email: str) -> List[dict]:
@@ -236,11 +272,11 @@ class Database:
                 cursor = self.conn.cursor()
 
                 cursor.execute("""
-                        SELECT id, title, beauty_title, status, add_time
-                        FROM pereval_added 
-                        WHERE user_email = ?
-                        ORDER BY add_time DESC
-                    """, (user_email,))
+                    SELECT id, title, beauty_title, status, add_time
+                    FROM pereval_added 
+                    WHERE user_email = ?
+                    ORDER BY add_time DESC
+                """, (user_email,))
 
                 passes = []
                 for row in cursor.fetchall():
