@@ -1,6 +1,11 @@
+import os
+from dotenv import load_dotenv
 import sqlite3
 from datetime import datetime
 
+load_dotenv()
+
+DB_HOST = os.getenv('FSTR_DB_HOST', 'localhost')
 
 class Database:
     def __init__(self):
@@ -52,38 +57,54 @@ class Database:
             with self.conn:
                 cursor = self.conn.cursor()
 
-                # Вставляем основной данные перевала
+                # Обработка опциональных полей
+                other_titles = pass_data.get('other_titles', '')
+                connect = pass_data.get('connect', '')
+
+                # Обработка пользователя
+                user_otc = pass_data['user'].get('otc', '')
+
+                # Обработка уровней сложности
+                level_data = pass_data.get('level', {})
+                winter_level = level_data.get('winter', '')
+                summer_level = level_data.get('summer', '')
+                autumn_level = level_data.get('autumn', '')
+                spring_level = level_data.get('spring', '')
+
                 cursor.execute("""
                     INSERT INTO pereval_added (
                         beauty_title, title, other_titles, connect, add_time,
                         user_email, user_fam, user_name, user_otc, user_phone,
                         latitude, longitude, height,
-                        winter_level, summer_level, autumn_level, spring_level
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        winter_level, summer_level, autumn_level, spring_level,
+                        status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     pass_data['beauty_title'],
                     pass_data['title'],
-                    pass_data['other_titles'],
-                    pass_data['connect'],
+                    other_titles,
+                    connect,
                     pass_data['add_time'],
                     pass_data['user']['email'],
                     pass_data['user']['fam'],
                     pass_data['user']['name'],
-                    pass_data['user']['otc'],
+                    user_otc,
                     pass_data['user']['phone'],
                     float(pass_data['coords']['latitude']),
                     float(pass_data['coords']['longitude']),
                     int(pass_data['coords']['height']),
-                    pass_data['level']['winter'],
-                    pass_data['level']['summer'],
-                    pass_data['level']['autumn'],
-                    pass_data['level']['spring']
+                    winter_level,
+                    summer_level,
+                    autumn_level,
+                    spring_level,
+                    'new'
                 ))
 
                 pass_id = cursor.lastrowid
 
-                # Вставляем изображения
-                for image in pass_data['images']:
+                # Обработка изображений (может быть пустым списком)
+                images = pass_data.get('images', [])
+                for image in images:
                     cursor.execute("""
                         INSERT INTO pereval_images (pereval_id, image_data, image_title)
                         VALUES (?, ?, ?)
