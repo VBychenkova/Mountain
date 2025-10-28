@@ -1,8 +1,32 @@
+import logging
+import traceback
+import sys
 from fastapi import FastAPI, HTTPException, status, Query
 from fastapi.middleware.cors import CORSMiddleware
 from app.models import MountainPass, MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, UserPassesResponse
 from app.database import Database
 from typing import List
+
+# Настройка логирования ДО всех импортов
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+try:
+    # Все импорты внутри try-catch
+    from fastapi import FastAPI, HTTPException, status, Query
+    from fastapi.middleware.cors import CORSMiddleware
+    from app.models import MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, \
+        UserPassesResponse
+    from app.database import Database
+    from typing import List
+
+    logger.info("✅ All imports successful")
+
+except Exception as e:
+    logger.error(f"❌ Import error: {e}")
+    logger.error(traceback.format_exc())
+    sys.exit(1)
+
 
 app = FastAPI(
     title="Mountain Pass API",
@@ -19,7 +43,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-db = Database()
+try:
+    db = Database()
+    logger.info("✅ Database initialized successfully")
+except Exception as e:
+    logger.error(f"❌ Database initialization error: {e}")
 
 
 @app.post("/submitData", response_model=dict)
