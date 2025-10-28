@@ -1,8 +1,11 @@
+import sys
 import os
 from dotenv import load_dotenv
 import sqlite3
 from typing import List, Optional
 from datetime import datetime
+
+sys.path.append(os.path.dirname(__file__))
 
 load_dotenv()
 

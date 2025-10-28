@@ -1,23 +1,25 @@
 import logging
 import traceback
 import sys
+import os
 from fastapi import FastAPI, HTTPException, status, Query
 from fastapi.middleware.cors import CORSMiddleware
 from app.models import MountainPass, MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, UserPassesResponse
 from app.database import Database
 from typing import List
 
+sys.path.append(os.path.dirname(__file__))
+
 # Настройка логирования ДО всех импортов
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 try:
-    # Все импорты внутри try-catch
+    from models import MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, UserPassesResponse
+    from database import Database
+
     from fastapi import FastAPI, HTTPException, status, Query
     from fastapi.middleware.cors import CORSMiddleware
-    from app.models import MountainPassCreate, MountainPassUpdate, MountainPassResponse, UpdateResponse, \
-        UserPassesResponse
-    from app.database import Database
     from typing import List
 
     logger.info("✅ All imports successful")
